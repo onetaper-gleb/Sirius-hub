@@ -14,8 +14,9 @@ from database.constants import (
     USER_MESSENGER_HANDLE_MAX_LEN,
 )
 from database.database import get_db
-from database.models import StudyGroup
+from database.models import Events, FavoriteNews, News, Registrations, StudyGroup
 from database.models import User as DBUser
+from news.schemas import EventResponse, NewsResponse
 
 router = APIRouter(
     prefix="/profile",
@@ -72,6 +73,12 @@ class StudyGroupBody(BaseModel):
         if not v:
             raise ValueError("Название группы не может быть пустым")
         return v
+
+
+class MyEventResponse(BaseModel):
+    event: EventResponse
+    news_title: str
+    registration_status: str
 
 
 class ProfileUpdateBody(BaseModel):
@@ -148,6 +155,38 @@ async def get_my_profile(
             detail="Пользователь не найден в БД",
         )
     return row
+
+
+@router.get("/me/events", response_model=list[MyEventResponse])
+async def get_my_events(
+    user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Events, News.title, Registrations.status)
+        .join(Registrations, Registrations.event_id == Events.id)
+        .join(News, News.id == Events.news_id)
+        .where(Registrations.user_id == user["uid"])
+        .order_by(Events.event_start.asc(), Events.id.asc())
+    )
+    return [
+        {"event": event, "news_title": title, "registration_status": status}
+        for event, title, status in result.all()
+    ]
+
+
+@router.get("/me/favorites", response_model=list[NewsResponse])
+async def get_my_favorite_news(
+    user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(News)
+        .join(FavoriteNews, FavoriteNews.news_id == News.id)
+        .where(FavoriteNews.user_id == user["uid"])
+        .order_by(FavoriteNews.created_at.desc(), News.id.asc())
+    )
+    return result.scalars().all()
 
 
 @router.get("/user/{user_id}", response_model=PublicProfileResponse)

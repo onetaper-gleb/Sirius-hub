@@ -1,14 +1,14 @@
 """Add saved news for each user.
 
 Revision ID: c7f0a8d1b234
-Revises: 821a1b366db6
+Revises: 9c4f1d2e3a4b
 """
 
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c7f0a8d1b234"
-down_revision = "821a1b366db6"
+down_revision = "9c4f1d2e3a4b"
 branch_labels = None
 depends_on = None
 
