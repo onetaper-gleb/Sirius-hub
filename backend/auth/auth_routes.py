@@ -9,6 +9,7 @@ from auth.schemas import InitUserRequest, PromoteRequest
 from database.constants import USER_DISPLAY_NAME_MAX_LEN
 from database.database import get_db
 from database.models import User as DBUser
+from rate_limit import check_user_rate_limit
 
 security = HTTPBearer()
 
@@ -23,13 +24,23 @@ def get_current_user(res: HTTPAuthorizationCredentials = Depends(security)):
 
     try:
         decoded_token = auth.verify_id_token(token)  # replace
-        return decoded_token
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=f"Невалидный или истекший токен: {str(e)}",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    check_user_rate_limit(decoded_token["uid"])
+    return decoded_token
+
+
+async def require_admin_role(
+    db: AsyncSession = Depends(get_db), user: dict = Depends(get_current_user)
+):
+    result = await db.execute(select(DBUser.role).where(DBUser.id == user.get("uid")))
+    if result.scalar() != "admin":
+        raise HTTPException(status_code=403, detail="Только для администраторов.")
+    return user
 
 
 async def require_council_role(
