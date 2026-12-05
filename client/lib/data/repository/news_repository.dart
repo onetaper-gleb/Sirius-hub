@@ -1,3 +1,4 @@
+import '../../network/api_error.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -5,20 +6,17 @@ import 'package:client/domain/model/model.dart';
 import 'package:client/data/source/source.dart';
 
 class NewsRepository {
-  final FirebaseAuthDataSource _authDataSource;
+  final AuthDataSource _authDataSource;
   final Dio _dio;
 
-  NewsRepository({
-    required Dio dio,
-    required FirebaseAuthDataSource authDataSource,
-  }) : _dio = dio,
-       _authDataSource = authDataSource;
+  NewsRepository({required Dio dio, required AuthDataSource authDataSource})
+    : _dio = dio,
+      _authDataSource = authDataSource;
 
   Future<List<NewsModel>> getAllNews() async {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception('Не удалось получить токен после регистрации');
       }
       final response = await _dio.get(
@@ -54,7 +52,6 @@ class NewsRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception('Не удалось получить токен после регистрации');
       }
 
@@ -98,7 +95,7 @@ class NewsRepository {
           "Слишком большой файл или неверный формат (макс 2 МБ).",
         );
       }
-      final errorDetail = e.response?.data?['detail'] ?? e.message;
+      final errorDetail = apiErrorDetail(e.response?.data) ?? e.message;
       throw Exception("Ошибка создания новости: $errorDetail");
     }
   }
@@ -107,7 +104,6 @@ class NewsRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception('Не удалось получить токен после регистрации');
       }
       await _dio.delete(
@@ -133,18 +129,15 @@ class NewsRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception("Не удалось получить токен");
       }
 
       final response = await _dio.post(
         '/news/events/$eventId/register',
-        data: {"comment": comment},
+        data: {if (comment != null) 'comment': comment},
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $rawToken',
-            'Content-Type': 'application/json',
-          },
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {'Authorization': 'Bearer $rawToken'},
         ),
       );
 
@@ -157,7 +150,7 @@ class NewsRepository {
       } else if (e.response?.statusCode == 409) {
         throw Exception("Вы уже зарегистрированы.");
       }
-      final errorDetail = e.response?.data?['detail'] ?? e.message;
+      final errorDetail = apiErrorDetail(e.response?.data) ?? e.message;
       throw Exception("Ошибка регистрации: $errorDetail");
     }
   }
@@ -166,7 +159,6 @@ class NewsRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception("Не удалось получить токен");
       }
 
@@ -180,7 +172,7 @@ class NewsRepository {
       if (e.response?.statusCode == 404) {
         throw Exception("Событие не найдено");
       }
-      final errorDetail = e.response?.data?['detail'] ?? e.message;
+      final errorDetail = apiErrorDetail(e.response?.data) ?? e.message;
       throw Exception("Ошибка получения события: $errorDetail");
     }
   }

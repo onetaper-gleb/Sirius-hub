@@ -1,17 +1,16 @@
+import '../../network/api_error.dart';
 import 'package:client/domain/model/forum_models/topic_model.dart';
 import 'package:dio/dio.dart';
 
-import '../source/firebase_auth_source.dart';
+import '../source/auth_source.dart';
 
 class ForumRepository {
-  final FirebaseAuthDataSource _authDataSource;
+  final AuthDataSource _authDataSource;
   final Dio _dio;
 
-  ForumRepository({
-    required Dio dio,
-    required FirebaseAuthDataSource authDataSource,
-  }) : _dio = dio,
-       _authDataSource = authDataSource;
+  ForumRepository({required Dio dio, required AuthDataSource authDataSource})
+    : _dio = dio,
+      _authDataSource = authDataSource;
 
   final List<TopicModel> _mockTopics = [
     const TopicModel(
@@ -39,7 +38,6 @@ class ForumRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception('Не удалось получить токен после регистрации');
       }
       final response = await _dio.get(
@@ -71,7 +69,6 @@ class ForumRepository {
     try {
       final rawToken = await _authDataSource.getToken();
       if (rawToken == null) {
-        await _authDataSource.deleteCurrentUser();
         throw Exception('Не удалось получить токен после регистрации');
       }
       final formData = {'title': title, 'anon': isAnonymous};
@@ -95,8 +92,7 @@ class ForumRepository {
         throw Exception("Доступ запрещен. Вы не состоите в студсовете.");
       }
       final data = e.response?.data;
-      final errorDetail =
-          (data is Map ? data['detail'] : data)?.toString() ?? e.message;
+      final errorDetail = apiErrorDetail(data) ?? e.message;
       throw Exception("Ошибка создания топика: $errorDetail");
     }
   }

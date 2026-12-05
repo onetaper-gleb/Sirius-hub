@@ -13,6 +13,7 @@ def test_stats_and_shared_user_limit(monkeypatch):
 
     from admin.routes import router
     from auth.auth_routes import get_current_user
+    from auth.security import create_access_token
     from database.database import Base, get_db
     from database.models import Comments, Events, News, Topics, User
     from rate_limit import limiter
@@ -25,9 +26,24 @@ def test_stats_and_shared_user_limit(monkeypatch):
         async with sessions() as db:
             db.add_all(
                 [
-                    User(id="admin", email="admin@example.test", role="admin"),
-                    User(id="student", email="student@example.test", role="student"),
-                    User(id="council", email="council@example.test", role="council"),
+                    User(
+                        id="admin",
+                        email="admin@example.test",
+                        role="admin",
+                        hashed_password="unused",
+                    ),
+                    User(
+                        id="student",
+                        email="student@example.test",
+                        role="student",
+                        hashed_password="unused",
+                    ),
+                    User(
+                        id="council",
+                        email="council@example.test",
+                        role="council",
+                        hashed_password="unused",
+                    ),
                     News(id="news", title="Title", content="Text", author_id="admin"),
                     Topics(id="topic", title="Topic", anon=False),
                     Comments(
@@ -64,12 +80,10 @@ def test_stats_and_shared_user_limit(monkeypatch):
             async with sessions() as db:
                 yield db
 
-        def verify(token):
-            if token == "invalid":
-                raise ValueError("invalid token")
-            return {"uid": token}
-
-        monkeypatch.setattr("auth.auth_routes.auth.verify_id_token", verify)
+        tokens = {
+            uid: create_access_token({"sub": uid})
+            for uid in ("admin", "student", "council")
+        }
         limiter.reset()
         app = FastAPI()
         app.include_router(router)
@@ -87,7 +101,8 @@ def test_stats_and_shared_user_limit(monkeypatch):
 
             async def get(path, token):
                 return await client.get(
-                    path, headers={"Authorization": f"Bearer {token}"}
+                    path,
+                    headers={"Authorization": f"Bearer {tokens.get(token, token)}"},
                 )
 
             result = await get("/admin/stats", "admin")

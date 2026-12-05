@@ -2,6 +2,7 @@ import logging
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import joinedload
@@ -116,7 +117,7 @@ async def create_comment(
 
     content = request.content.strip()
 
-    if not (MIN_LEN < len(content) < USER_COMMENT_MAX_LEN):
+    if not (MIN_LEN <= len(content) <= USER_COMMENT_MAX_LEN):
 
         logger.warning(f"User tried to create an invalid comment")
         raise HTTPException(status_code=400, detail="Comment content is invalid")
@@ -180,7 +181,7 @@ async def update_comment(
     logger.info(f"User {current_user_id} is trying to edit comment {comment_id}")
 
     content = request.content.strip()
-    if not (MIN_LEN < len(content) < USER_COMMENT_MAX_LEN):
+    if not (MIN_LEN <= len(content) <= USER_COMMENT_MAX_LEN):
         logger.warning(f"User tried to update comment with invalid content length")
         raise HTTPException(status_code=400, detail="Comment content is invalid")
 
@@ -239,11 +240,16 @@ async def delete_comment(
         raise HTTPException(status_code=404, detail="Comment not found")
 
     if comment.user_id != id_user:
-        await require_council_role(db=db, user=user)
+        await require_council_role(user=user)
 
+    await db.execute(
+        update(Comments)
+        .where(Comments.parent_comment_id == comment_id)
+        .values(parent_comment_id=comment.parent_comment_id)
+    )
     await db.delete(comment)
     await db.commit()
 
-    logger.info(f"User successfully deleted a comment {comment_id} and its replies")
+    logger.info(f"User successfully deleted a comment {comment_id}")
 
     return {"message": "Comment deleted successfully"}

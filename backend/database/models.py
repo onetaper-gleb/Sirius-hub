@@ -2,7 +2,18 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import relationship
 
 from database.constants import *
@@ -28,6 +39,20 @@ class News(Base):
     event_id = Column(String, nullable=True)
     has_topic = Column(Boolean, nullable=False, default=False)
     topic_id = Column(String, nullable=True)
+    views_count = Column(Integer, nullable=False, default=0)
+
+
+class NewsView(Base):
+    __tablename__ = "news_views"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    news_id = Column(
+        String, ForeignKey("news.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    viewer_key = Column(String, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("news_id", "viewer_key", name="uq_news_views_news_viewer"),
+    )
 
 
 class Events(Base):
@@ -131,9 +156,12 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(String, primary_key=True, index=True)
-    email = Column(String(USER_EMAIL_LEN), unique=True, index=True)
-    role = Column(String, default="student")
+    email = Column(String(USER_EMAIL_LEN), unique=True, index=True, nullable=True)
+    __table_args__ = (Index("ix_users_email_lower", func.lower(email), unique=True),)
+    role = Column(String, default=UserRole.student.value, nullable=False)
     created_at = Column(DateTime, default=_utc_now_naive)
+    hashed_password = Column(String, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
 
     avatar_emoji = Column(String(USER_AVATAR_EMOJI_MAX_LEN), nullable=True)
     display_name = Column(String(USER_DISPLAY_NAME_MAX_LEN), nullable=True)
