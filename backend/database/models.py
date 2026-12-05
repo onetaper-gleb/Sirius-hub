@@ -81,7 +81,9 @@ class Registrations(Base):
 class FavoriteNews(Base):
     __tablename__ = "favorite_news"
 
-    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     news_id = Column(String, ForeignKey("news.id", ondelete="CASCADE"), primary_key=True)
     created_at = Column(DateTime, nullable=False, default=_utc_now_naive)
 
