@@ -1,0 +1,26 @@
+"""Add saved news for each user.
+
+Revision ID: c7f0a8d1b234
+Revises: 821a1b366db6
+"""
+
+from alembic import op
+import sqlalchemy as sa
+
+revision = "c7f0a8d1b234"
+down_revision = "821a1b366db6"
+branch_labels = None
+depends_on = None
+
+
+def upgrade():
+    op.create_table(
+        "favorite_news",
+        sa.Column("user_id", sa.String(), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column("news_id", sa.String(), sa.ForeignKey("news.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+    )
+
+
+def downgrade():
+    op.drop_table("favorite_news")
