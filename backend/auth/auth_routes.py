@@ -20,6 +20,7 @@ from auth.security import (
 from database.database import get_db
 from database.models import User as DBUser
 from database.models import UserRole
+from rate_limit import check_user_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
@@ -52,6 +53,7 @@ async def get_current_user(
         raise credentials_exception
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Пользователь деактивирован")
+    check_user_rate_limit(user.id)
     return {
         "uid": user.id,
         "email": user.email,

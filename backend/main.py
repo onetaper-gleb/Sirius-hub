@@ -13,6 +13,7 @@ from utils.logger import set_logger
 
 set_logger()
 
+import admin
 import auth
 import forum
 import manage_roles
@@ -37,6 +38,7 @@ async def lifespan(app: fastapi.FastAPI):
 app = fastapi.FastAPI(title="SiriusHub", version="0.0.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="uploads"), name="static")
 app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(profiles.router)
 app.include_router(news.router)
 app.include_router(schedule.router)
