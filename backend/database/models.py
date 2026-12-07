@@ -78,6 +78,18 @@ class Registrations(Base):
     comment = Column(String(COMMENT_MAX), nullable=True)
 
 
+class FavoriteNews(Base):
+    __tablename__ = "favorite_news"
+
+    user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    news_id = Column(
+        String, ForeignKey("news.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at = Column(DateTime, nullable=False, default=_utc_now_naive)
+
+
 class OfferNews(Base):
     __tablename__ = "offernews"
     id = Column(String, primary_key=True, index=True, default=lambda: str(uuid.uuid4()))

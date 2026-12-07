@@ -20,6 +20,7 @@ from database.database import get_db
 from database.models import (
     Events,
     EventStatus,
+    FavoriteNews,
     News,
     NewsView,
     Registrations,
@@ -475,6 +476,31 @@ async def get_event(
     db: AsyncSession = Depends(get_db),
 ):
     return await get_event_or_404(db, event_id)
+
+
+@router.post("/{news_id}/favorite", status_code=204)
+async def add_favorite_news(
+    news_id: str,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await get_news_or_404(db, news_id, for_update=True)
+    favorite = await db.get(FavoriteNews, (user["uid"], news_id))
+    if favorite is None:
+        db.add(FavoriteNews(user_id=user["uid"], news_id=news_id))
+        await db.commit()
+
+
+@router.delete("/{news_id}/favorite", status_code=204)
+async def remove_favorite_news(
+    news_id: str,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    favorite = await db.get(FavoriteNews, (user["uid"], news_id))
+    if favorite is not None:
+        await db.delete(favorite)
+        await db.commit()
 
 
 @router.delete("/{news_id}")
